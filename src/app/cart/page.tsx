@@ -10,6 +10,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
 
 const Page = () => {
   const { items, removeItem } = useCart()
@@ -19,7 +20,13 @@ const Page = () => {
   const { mutate: createCheckoutSession, isLoading } =
     trpc.payment.createSession.useMutation({
       onSuccess: ({ url }) => {
+        alert('success')
+        console.log('url', url)
         if (url) router.push(url)
+      },
+      onError: (error) => {
+        alert('error')
+        toast.error(error.message)
       },
     })
 
@@ -210,9 +217,10 @@ const Page = () => {
             <div className='mt-6'>
               <Button
                 disabled={items.length === 0 || isLoading}
-                onClick={() =>
+                onClick={() => {
+            
                   createCheckoutSession({ productIds })
-                }
+                }}
                 className='w-full'
                 size='lg'>
                 {isLoading ? (

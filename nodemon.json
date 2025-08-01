@@ -1,10 +1,13 @@
 {
   "watch": [
-    "server.ts",
+    "src/server.ts",
     "src/collections/**/*.ts",
-    "src/trpc/index.ts"
+    "src/trpc/**/*.ts"
   ],
-  "exec": "ts-node --project tsconfig.server.json src/server.ts -- -I",
+  "exec": "ts-node --project tsconfig.server.json src/server.ts",
   "ext": "js ts",
-  "stdin": false
+  "env": {
+    "NODE_ENV": "development"
+  },
+  "verbose": true
 }

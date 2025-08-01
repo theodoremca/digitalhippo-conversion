@@ -9,10 +9,14 @@ import { getPayloadClient } from '../get-payload'
 import { stripe } from '../lib/stripe'
 import type Stripe from 'stripe'
 
+console.log('[PAYMENT] Payment router loaded at', new Date().toISOString())
+
 export const paymentRouter = router({
   createSession: privateProcedure
     .input(z.object({ productIds: z.array(z.string()) }))
     .mutation(async ({ ctx, input }) => {
+      console.log('[PAYMENT] Creating session with input:', input)
+      console.time('[PAYMENT] Session creation')
       const { user } = ctx
       let { productIds } = input
 
@@ -21,7 +25,7 @@ export const paymentRouter = router({
       }
 
       const payload = await getPayloadClient()
-
+   
       const { docs: products } = await payload.find({
         collection: 'products',
         where: {
@@ -39,7 +43,7 @@ export const paymentRouter = router({
         collection: 'orders',
         data: {
           _isPaid: false,
-          products: filteredProducts.map((prod) => prod.id),
+          products: filteredProducts.map((prod) => prod.id as string),
           user: user.id,
         },
       })
@@ -49,25 +53,27 @@ export const paymentRouter = router({
 
       filteredProducts.forEach((product) => {
         line_items.push({
-          price: product.priceId!,
+          price: product.priceId as string,
           quantity: 1,
         })
       })
-
-      line_items.push({
-        price: 'price_1OCeBwA19umTXGu8s4p2G3aX',
-        quantity: 1,
-        adjustable_quantity: {
-          enabled: false,
-        },
-      })
-
+      if (process.env.STRIPE_FLAT_FEE_PRICEID) {
+        line_items.push({
+          price: process.env.STRIPE_FLAT_FEE_PRICEID,
+          quantity: 1,
+          adjustable_quantity: {
+            enabled: false,
+          },
+        })
+        console.log('[PAYMENT] Line items:', line_items)
+      }
       try {
         const stripeSession =
           await stripe.checkout.sessions.create({
             success_url: `${process.env.NEXT_PUBLIC_SERVER_URL}/thank-you?orderId=${order.id}`,
             cancel_url: `${process.env.NEXT_PUBLIC_SERVER_URL}/cart`,
-            payment_method_types: ['card', 'paypal'],
+            payment_method_types: ['card'],
+            // payment_method_types: ['card', 'paypal'],
             mode: 'payment',
             metadata: {
               userId: user.id,
@@ -76,8 +82,12 @@ export const paymentRouter = router({
             line_items,
           })
 
+        console.timeEnd('[PAYMENT] Session creation')
+        console.log('[PAYMENT] Stripe session created successfully:', stripeSession.url)
         return { url: stripeSession.url }
       } catch (err) {
+        console.timeEnd('[PAYMENT] Session creation')
+        console.error('[PAYMENT] Error creating stripe session:', err)
         return { url: null }
       }
     }),
